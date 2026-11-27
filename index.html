@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estudio OLED — Animaciones para robot 128×64</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header id="topbar">
+  <div class="brand">◉ Estudio OLED <span>128×64 · ESP32-C3 SuperMini</span></div>
+  <div class="project-controls">
+    <select id="project-select" title="Proyecto actual"></select>
+    <input id="project-name" type="text" title="Nombre del proyecto" placeholder="Nombre del proyecto">
+    <button id="btn-new-project" title="Crear un proyecto nuevo">＋ Nuevo</button>
+    <button id="btn-rename-project" title="Renombrar el proyecto actual">Renombrar</button>
+    <button id="btn-duplicate-project" title="Duplicar el proyecto actual">Duplicar</button>
+    <button id="btn-delete-project" title="Eliminar el proyecto actual">Eliminar</button>
+  </div>
+  <div class="top-actions">
+    <button id="btn-import" title="Importar un proyecto desde un archivo JSON">Importar JSON</button>
+    <button id="btn-export" class="primary" title="Descargar el proyecto actual como JSON">Exportar JSON</button>
+    <button id="btn-example" title="Crear un proyecto nuevo con los ojos del robot">Cargar ejemplo</button>
+    <span id="save-indicator" class="save-indicator">Guardado ✓</span>
+  </div>
+</header>
+
+<main>
+  <!-- Panel izquierdo: herramientas + biblioteca -->
+  <aside id="left-panel">
+    <section class="panel" id="tools-panel">
+      <h2>Herramientas</h2>
+      <div class="tool-grid">
+        <button class="tool-btn active" data-tool="pencil" title="Pintar píxeles">✏️ Lápiz</button>
+        <button class="tool-btn" data-tool="eraser" title="Borrar píxeles">🧽 Borrador</button>
+        <button class="tool-btn" data-tool="fill" title="Rellenar una zona (cambia el valor de la zona tocada)">🪣 Relleno</button>
+        <button class="tool-btn" data-tool="select" title="Seleccionar un rectángulo: arrástralo para moverlo, Supr lo borra, Esc cancela">▢ Selección</button>
+      </div>
+      <div class="zoom-row">
+        <button id="zoom-out" title="Alejar">−</button>
+        <span id="zoom-label">16×</span>
+        <button id="zoom-in" title="Acercar">＋</button>
+        <button id="zoom-reset" title="Volver al zoom 16×">1:1</button>
+      </div>
+      <div class="undo-row">
+        <button id="btn-undo" title="Deshacer (Ctrl+Z)">↩ Deshacer</button>
+        <button id="btn-redo" title="Rehacer (Ctrl+Y)">↪ Rehacer</button>
+      </div>
+      <p class="hint">Ctrl+Z deshacer · Ctrl+Y rehacer · Supr borra la selección · Esc cancela la selección · Rueda del ratón: zoom</p>
+    </section>
+
+    <section class="panel" id="library-panel">
+      <h2>Biblioteca de piezas</h2>
+      <div id="library-list"></div>
+      <div class="new-piece-row">
+        <input id="new-piece-w" type="number" value="16" min="1" max="128" title="Ancho en píxeles"> ×
+        <input id="new-piece-h" type="number" value="16" min="1" max="64" title="Alto en píxeles">
+        <button id="btn-piece-new" title="Crear una pieza vacía con ese tamaño">＋ Nueva pieza</button>
+      </div>
+      <div class="piece-actions">
+        <button id="btn-piece-duplicate" title="Crear una copia independiente de la pieza seleccionada">Duplicar pieza</button>
+        <button id="btn-piece-mirror-h" title="Añadir a la animación actual una instancia vinculada de esta pieza reflejada en horizontal">Reflejar H → animación</button>
+        <button id="btn-piece-mirror-v" title="Añadir a la animación actual una instancia vinculada de esta pieza reflejada en vertical">Reflejar V → animación</button>
+        <button id="btn-add-to-anim" title="Añadir esta pieza a la animación actual">＋ Añadir a animación</button>
+        <button id="btn-piece-delete" class="danger" title="Eliminar la pieza seleccionada">Eliminar pieza</button>
+      </div>
+      <p class="hint">Clic en una pieza para editarla. Arrastra una pieza hasta la línea de tiempo para añadirla como pista.</p>
+    </section>
+  </aside>
+
+  <!-- Centro: editor de pieza + vista previa OLED -->
+  <section id="center-panel">
+    <section class="panel" id="editor-panel">
+      <h2>Editor de pieza</h2>
+      <div class="piece-props">
+        <label>Nombre
+          <input id="piece-name" type="text" title="Nombre de la pieza">
+        </label>
+        <label>Ancho (px)
+          <input id="piece-w" type="number" min="1" max="128" title="Ancho de la pieza en píxeles">
+        </label>
+        <label>Alto (px)
+          <input id="piece-h" type="number" min="1" max="64" title="Alto de la pieza en píxeles">
+        </label>
+        <button id="btn-resize-piece" title="Aplicar el nuevo tamaño (recorta o expande el contenido)">Aplicar tamaño</button>
+        <button id="btn-trim" title="Recortar el área de la pieza al contenido dibujado en todos sus fotogramas">Ajustar al contenido</button>
+        <label class="chk"><input type="checkbox" id="piece-loop" title="La animación de la pieza se repite en bucle"> Bucle</label>
+      </div>
+      <div class="canvas-scroll">
+        <canvas id="piece-canvas"></canvas>
+      </div>
+      <div class="frames-row">
+        <div id="frame-strip"></div>
+        <div class="frame-actions">
+          <button id="btn-frame-add" title="Añadir un fotograma vacío">＋ Fotograma</button>
+          <button id="btn-frame-duplicate" title="Duplicar el fotograma seleccionado">Duplicar</button>
+          <button id="btn-frame-delete" title="Eliminar el fotograma seleccionado">Eliminar</button>
+          <button id="btn-piece-play" title="Reproducir la animación de esta pieza en bucle">▶ Reproducir pieza</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="preview-panel">
+      <h2>Vista previa OLED <span class="dim">— pantalla 128 × 64</span></h2>
+      <div class="oled-wrap">
+        <canvas id="oled-canvas" width="128" height="64"></canvas>
+      </div>
+      <div class="oled-meta">
+        <span id="oled-anim-name">—</span>
+        <span id="oled-time"></span>
+        <label class="chk"><input type="checkbox" id="oled-grid" title="Mostrar una rejilla tenue cada 8 píxeles"> Mostrar rejilla</label>
+      </div>
+      <div id="oled-warnings"></div>
+      <p class="hint">Arrastra una pieza dentro de la vista previa para moverla. Las piezas que salgan de la pantalla se marcan con un contorno rojo.</p>
+    </section>
+  </section>
+
+  <!-- Panel derecho: animaciones + línea de tiempo + pista -->
+  <aside id="right-panel">
+    <section class="panel" id="anim-panel">
+      <h2>Animaciones</h2>
+      <div id="anim-list"></div>
+      <div class="anim-actions">
+        <button id="btn-anim-add">＋ Nueva animación</button>
+        <button id="btn-anim-duplicate">Duplicar</button>
+        <button id="btn-anim-delete" class="danger">Eliminar</button>
+      </div>
+      <div class="anim-props">
+        <label>Nombre
+          <input id="anim-name" type="text" title="Nombre de la animación">
+        </label>
+        <label>Duración total (ms)
+          <input id="anim-duration" type="number" min="100" step="50" title="Duración total de la composición en milisegundos">
+        </label>
+        <label class="chk"><input type="checkbox" id="anim-loop" title="La composición se repite en bucle"> Bucle general</label>
+      </div>
+    </section>
+
+    <section class="panel" id="timeline-panel">
+      <h2>Línea de tiempo</h2>
+      <div class="playback">
+        <button id="btn-play" class="primary" title="Reproducir o pausar la composición">▶ Reproducir</button>
+        <button id="btn-pause" title="Pausar la composición">⏸ Pausa</button>
+        <button id="btn-restart" title="Volver al inicio">↺ Reiniciar</button>
+        <span id="time-label">0 / 0 ms</span>
+      </div>
+      <div id="timeline-bars">
+        <div class="timeline-row ruler-row">
+          <div class="track-label ruler-label">Tiempo</div>
+          <div id="ruler-track" title="Clic para mover el cabezal"></div>
+        </div>
+        <div id="timeline-tracks"></div>
+        <div id="playhead"></div>
+      </div>
+      <div class="track-add-row">
+        <select id="track-add-select" title="Pieza para añadir como pista"></select>
+        <button id="btn-track-add" title="Añadir la pieza elegida como pista a la animación actual">＋ Agregar pista</button>
+        <span class="hint">o arrastra una pieza desde la biblioteca</span>
+      </div>
+    </section>
+
+    <section class="panel" id="track-props-panel">
+      <h2>Pista seleccionada</h2>
+      <div id="track-props">
+        <div id="track-props-empty">Selecciona una pista en la línea de tiempo para ver sus propiedades.</div>
+        <div id="track-props-form" style="display:none">
+          <div class="prop-grid">
+            <label>Pieza
+              <input id="track-piece-name" type="text" readonly>
+            </label>
+            <label>Orden (z)
+              <input id="track-z" type="number" readonly title="Orden de visualización: mayor z = más arriba">
+            </label>
+            <label>X (px)
+              <input id="track-x" type="number" title="Posición horizontal en la pantalla (0–127)">
+            </label>
+            <label>Y (px)
+              <input id="track-y" type="number" title="Posición vertical en la pantalla (0–63)">
+            </label>
+            <label>Inicio (ms)
+              <input id="track-start" type="number" min="0" title="Cuándo empieza esta pista dentro de la composición">
+            </label>
+            <label>Fin (ms)
+              <input id="track-end" type="number" min="0" title="Cuándo termina esta pista dentro de la composición">
+            </label>
+          </div>
+          <div class="chk-row">
+            <label class="chk"><input type="checkbox" id="track-flip-h" title="Reflejar la pieza en horizontal"> Reflejo H</label>
+            <label class="chk"><input type="checkbox" id="track-flip-v" title="Reflejar la pieza en vertical"> Reflejo V</label>
+            <label class="chk"><input type="checkbox" id="track-loop" title="La pieza se repite dentro de su pista"> Bucle</label>
+          </div>
+          <div class="z-row">
+            <button id="track-z-up" title="Subir esta pista en el orden de visualización">↑ Subir (encima)</button>
+            <button id="track-z-down" title="Bajar esta pista en el orden de visualización">↓ Bajar (debajo)</button>
+          </div>
+          <p id="track-linked" class="linked-label"></p>
+          <div class="track-actions">
+            <button id="btn-track-unlink" title="Crear una copia independiente de la pieza para esta pista; los cambios futuros a la original ya no le afectarán">Desvincular (hacer copia propia)</button>
+            <button id="btn-track-delete" class="danger" title="Eliminar esta pista de la animación">Eliminar pista</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<input type="file" id="file-input" accept=".json,application/json" hidden>
+
+<div id="import-modal" class="modal" style="display:none">
+  <div class="modal-box">
+    <h2>Importar proyecto JSON</h2>
+    <button id="btn-import-file">Elegir archivo .json…</button>
+    <p>o pega el JSON aquí:</p>
+    <textarea id="import-text" rows="10" placeholder='{"version": 1, "name": "...", "pieces": [...], "animations": [...]}'></textarea>
+    <div id="import-errors" class="import-errors"></div>
+    <div class="modal-actions">
+      <button id="btn-import-confirm" class="primary">Importar</button>
+      <button id="btn-import-cancel">Cancelar</button>
+      <button id="import-modal-close" title="Cerrar">✕</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/ejemplo-data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/piece-editor.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/preview.js"></script>
+<script src="js/io.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
