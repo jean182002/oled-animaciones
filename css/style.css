@@ -362,3 +362,6 @@ main {
   #left-panel, #right-panel, #center-panel { overflow: visible; }
   #library-list { max-height: none; }
 }
+
+/* Lectura del tamaño real de la instancia en la OLED */
+.field-hint { color: var(--dim); font-size: 10px; margin-top: 2px; }
