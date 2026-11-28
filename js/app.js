@@ -390,6 +390,8 @@
       var v;
       v = num('track-x'); if (!isNaN(v)) t.x = v;
       v = num('track-y'); if (!isNaN(v)) t.y = v;
+      var scaleEl = document.getElementById('track-scale');
+      if (scaleEl) t.scale = Math.max(1, Math.min(4, parseInt(scaleEl.value, 10) || 1));
       v = num('track-start'); if (!isNaN(v)) t.start = Math.max(0, v);
       v = num('track-end'); if (!isNaN(v)) t.end = Math.min(anim.duration, v);
       if (t.end <= t.start) t.end = t.start + 10;
@@ -404,7 +406,7 @@
       Timeline.renderTrackProps();
       Preview.render(Store.play.time);
     };
-    ['track-x', 'track-y', 'track-start', 'track-end'].forEach(function (id) { on(id, 'change', trackChanged); });
+    ['track-x', 'track-y', 'track-start', 'track-end', 'track-scale'].forEach(function (id) { on(id, 'change', trackChanged); });
     ['track-flip-h', 'track-flip-v', 'track-loop'].forEach(function (id) { on(id, 'change', trackChanged); });
     on('track-z-up', 'click', function () {
       var anim = Store.getCurrentAnimation();
