@@ -70,6 +70,9 @@
       var fr = Preview._frameForTrack(track, t);
       if (!fr) return;
       var piece = fr.piece;
+      var scale = Math.max(1, Math.min(4, parseInt(track.scale, 10) || 1));
+      var displayW = piece.w * scale;
+      var displayH = piece.h * scale;
       var rows = fr.rows;
       if (track.flipH) rows = U.flipH(rows);
       if (track.flipV) rows = U.flipV(rows);
@@ -78,8 +81,8 @@
       for (var y = 0; y < piece.h; y++) {
         for (var x = 0; x < piece.w; x++) {
           if (rows[y][x] === '1') {
-            var px = track.x + x, py = track.y + y;
-            if (px >= 0 && px < 128 && py >= 0 && py < 64) ctx.fillRect(px, py, 1, 1);
+            var px = track.x + x * scale, py = track.y + y * scale;
+            ctx.fillRect(px, py, scale, scale);
           }
         }
       }
@@ -88,15 +91,15 @@
       var out = [];
       if (track.x < 0) out.push('izquierda ' + (-track.x) + ' px');
       if (track.y < 0) out.push('arriba ' + (-track.y) + ' px');
-      if (track.x + piece.w > 128) out.push('derecha ' + (track.x + piece.w - 128) + ' px');
-      if (track.y + piece.h > 64) out.push('abajo ' + (track.y + piece.h - 64) + ' px');
+      if (track.x + displayW > 128) out.push('derecha ' + (track.x + displayW - 128) + ' px');
+      if (track.y + displayH > 64) out.push('abajo ' + (track.y + displayH - 64) + ' px');
       if (out.length) {
         warnings.push({ name: piece.name, out: out });
         // Contorno rojo discontinuo alrededor de la pieza.
         ctx.strokeStyle = '#ff4444';
         ctx.setLineDash([3, 2]);
         ctx.lineWidth = 1;
-        ctx.strokeRect(track.x + 0.5, track.y + 0.5, piece.w - 1, piece.h - 1);
+        ctx.strokeRect(track.x + 0.5, track.y + 0.5, displayW - 1, displayH - 1);
         ctx.setLineDash([]);
       }
     });
@@ -119,7 +122,8 @@
         ctx.strokeStyle = '#4da3ff';
         ctx.setLineDash([4, 2]);
         ctx.lineWidth = 1;
-        ctx.strokeRect(sel.x + 0.5, sel.y + 0.5, sp.w - 1, sp.h - 1);
+        var selectedScale = Math.max(1, Math.min(4, parseInt(sel.scale, 10) || 1));
+        ctx.strokeRect(sel.x + 0.5, sel.y + 0.5, sp.w * selectedScale - 1, sp.h * selectedScale - 1);
         ctx.setLineDash([]);
       }
     }
@@ -162,8 +166,9 @@
       var track = order[k].t;
       var piece = Store.getPiece(track.pieceId);
       if (!piece) continue;
-      if (pt.x >= track.x && pt.x < track.x + piece.w &&
-          pt.y >= track.y && pt.y < track.y + piece.h) {
+      var scale = Math.max(1, Math.min(4, parseInt(track.scale, 10) || 1));
+      if (pt.x >= track.x && pt.x < track.x + piece.w * scale &&
+          pt.y >= track.y && pt.y < track.y + piece.h * scale) {
         Store.ui.trackIndex = order[k].i;
         Preview._drag = { trackIndex: order[k].i, offX: pt.x - track.x, offY: pt.y - track.y };
         var _cv = Preview._canvas();
@@ -189,14 +194,13 @@
     var pt = Preview._pointFromEvent(e);
     if (!pt) return;
     var piece = Store.getPiece(track.pieceId);
-    var maxX = piece ? 128 - piece.w : 127;
-    var maxY = piece ? 64 - piece.h : 63;
+    var scale = Math.max(1, Math.min(4, parseInt(track.scale, 10) || 1));
     track.x = Math.round(pt.x - Preview._drag.offX);
     track.y = Math.round(pt.y - Preview._drag.offY);
     // Se permite salir de la pantalla (para que el aviso funcione),
     // pero se limita a un margen razonable.
-    track.x = Math.max(-(piece ? piece.w : 0), Math.min(127, track.x));
-    track.y = Math.max(-(piece ? piece.h : 0), Math.min(63, track.y));
+    track.x = Math.max(-(piece ? piece.w * scale : 0), Math.min(127, track.x));
+    track.y = Math.max(-(piece ? piece.h * scale : 0), Math.min(63, track.y));
     Preview.render(Store.play.time);
     Timeline.renderTrackProps();
   };
