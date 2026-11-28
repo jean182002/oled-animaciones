@@ -184,7 +184,12 @@
     setVal('track-piece-name', piece ? piece.name : t.pieceId);
     setVal('track-x', t.x);
     setVal('track-y', t.y);
-    setVal('track-scale', Math.max(1, Math.min(4, parseInt(t.scale, 10) || 1)));
+    var scale = Math.max(1, Math.min(4, parseInt(t.scale, 10) || 1));
+    setVal('track-scale', scale);
+    var sizeReadout = document.getElementById('track-size-readout');
+    if (sizeReadout) sizeReadout.textContent = piece
+      ? 'Tamaño en OLED: ' + (piece.w * scale) + ' × ' + (piece.h * scale) + ' px'
+      : 'Tamaño en OLED: —';
     setVal('track-z', t.z);
     setChk('track-flip-h', t.flipH);
     setChk('track-flip-v', t.flipV);
